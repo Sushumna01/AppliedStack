@@ -1,0 +1,176 @@
+
+.applications-layout {
+    display: flex;
+    min-height: 100vh;
+    background: #f5f7fb;
+    color: #202538;
+}
+
+.applications-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background: #171c2e;
+    color: white;
+    padding: 30px 20px;
+}
+
+.applications-sidebar h2 {
+    margin: 0 0 40px;
+    font-size: 23px;
+}
+
+.applications-sidebar nav {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.applications-sidebar nav a {
+    color: #c5cada;
+    text-decoration: none;
+    padding: 13px 15px;
+    border-radius: 8px;
+}
+
+.applications-sidebar nav a:hover,
+.applications-sidebar nav a.active {
+    background: #303952;
+    color: white;
+}
+
+.applications-main {
+    flex: 1;
+    min-width: 0;
+    padding: 38px;
+}
+
+.applications-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.applications-header h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+}
+
+.applications-header p {
+    margin: 0;
+    color: #737b8e;
+}
+
+.back-dashboard-btn {
+    text-decoration: none;
+    color: white;
+    background: #5265e8;
+    padding: 11px 17px;
+    border-radius: 8px;
+    white-space: nowrap;
+}
+
+.applications-content {
+    background: white;
+    border-radius: 13px;
+    padding: 24px;
+    box-shadow: 0 3px 15px rgba(20, 30, 60, 0.05);
+}
+
+.applications-toolbar {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.applications-toolbar input,
+.applications-toolbar select {
+    padding: 12px 14px;
+    border: 1px solid #dce1eb;
+    border-radius: 8px;
+    font-size: 14px;
+    background: white;
+}
+
+.applications-toolbar input {
+    flex: 1;
+    min-width: 0;
+}
+
+.applications-list-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.applications-list-table th {
+    color: #737b8e;
+    font-size: 13px;
+    font-weight: 600;
+    background: #f8f9fc;
+}
+
+.applications-list-table th,
+.applications-list-table td {
+    padding: 16px 13px;
+    border-bottom: 1px solid #edf0f5;
+}
+
+.applications-list-table td {
+    font-size: 14px;
+}
+
+.application-status-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #edf0ff;
+    color: #5265c9;
+    font-size: 12px;
+}
+
+.applications-message,
+.applications-error {
+    padding: 30px 10px;
+    text-align: center;
+    color: #737b8e;
+}
+
+.applications-error {
+    color: #d14343;
+}
+
+.applications-count {
+    margin-top: 18px;
+    color: #737b8e;
+    font-size: 13px;
+}
+
+@media (max-width: 768px) {
+    .applications-sidebar {
+        width: 170px;
+        padding: 24px 12px;
+    }
+
+    .applications-main {
+        padding: 22px 14px;
+    }
+
+    .applications-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .applications-toolbar {
+        flex-direction: column;
+    }
+
+    .applications-table-wrapper {
+        overflow-x: auto;
+    }
+
+    .applications-list-table {
+        min-width: 650px;
+    }
+}
