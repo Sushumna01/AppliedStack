@@ -35,14 +35,15 @@ const applicationSchema = new mongoose.Schema({
         required: true,
         trim: true,
         enum: [
-            "Applied",
-            "Assessment",
-            "Interview",
-            "Selected",
-            "Offer",
-            "Rejected",
-            "Withdrawn"
-        ]
+    "Applied",
+    "Assessment",
+    "Shortlisted",
+    "Interview",
+    "Selected",
+    "Offer",
+    "Rejected",
+    "Withdrawn"
+]
     },
 
     deadline: {

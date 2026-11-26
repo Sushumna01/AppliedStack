@@ -1,8 +1,6 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
 import api from "../services/api";
-import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const getTodayDate = () => {
@@ -38,9 +36,6 @@ function Dashboard() {
         getEmptyApplication
     );
 
-    const { logout } = useAuth();
-    const navigate = useNavigate();
-
     // FETCH APPLICATIONS
     useEffect(() => {
         fetchApplications();
@@ -50,30 +45,19 @@ function Dashboard() {
         try {
             const response = await api.get("/applications");
 
-            setApplications(response.data.applications || []);
+            const data = response.data;
+
+            setApplications(
+                Array.isArray(data)
+                    ? data
+                    : data.applications || []
+            );
         } catch (err) {
             console.error("Error fetching applications:", err);
         }
     }
 
-    // LOGOUT
-    function handleLogout() {
-        logout();
-        navigate("/login", { replace: true });
-    }
-
-    // DATE FORMAT
-    function formatDate(date) {
-        if (!date) return "Not specified";
-
-        return new Date(date).toLocaleDateString("en-IN", {
-            day: "2-digit",
-            month: "short",
-            year: "numeric"
-        });
-    }
-
-    // ADD APPLICATION FORM HANDLING
+    // FORM HANDLING
     function handleFormChange(event) {
         const { name, value } = event.target;
 
@@ -100,25 +84,21 @@ function Dashboard() {
 
             const applicationData = {
                 ...newApplication,
-
-                // Optional dates are sent as null when empty.
                 deadline: newApplication.deadline || null,
                 interviewDate: newApplication.interviewDate || null,
                 expectedResponseDate:
                     newApplication.expectedResponseDate || null,
-
-                // Optional text fields.
                 jobLink: newApplication.jobLink.trim() || undefined,
                 notes: newApplication.notes.trim()
             };
 
-            // CREATE APPLICATION IN BACKEND
+            // CREATE APPLICATION
             await api.post("/applications", applicationData);
 
             // REFRESH DASHBOARD DATA
             await fetchApplications();
 
-            // CLOSE FORM AFTER SUCCESSFUL POST
+            // CLOSE FORM
             setShowAddForm(false);
             setNewApplication(getEmptyApplication());
             setFormError("");
@@ -165,6 +145,8 @@ function Dashboard() {
     ).length;
 
     const currentMonthCount = applications.filter((app) => {
+        if (!app.applicationDate) return false;
+
         const date = new Date(app.applicationDate);
         const today = new Date();
 
@@ -174,7 +156,7 @@ function Dashboard() {
         );
     }).length;
 
-    // UPCOMING EVENTS
+    // UPCOMING EVENTS COUNT
     const upcomingApplications = useMemo(() => {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
@@ -186,24 +168,21 @@ function Dashboard() {
                 if (app.interviewDate) {
                     events.push({
                         ...app,
-                        eventDate: app.interviewDate,
-                        eventType: "Interview"
+                        eventDate: app.interviewDate
                     });
                 }
 
                 if (app.expectedResponseDate) {
                     events.push({
                         ...app,
-                        eventDate: app.expectedResponseDate,
-                        eventType: "Response expected"
+                        eventDate: app.expectedResponseDate
                     });
                 }
 
                 if (app.deadline) {
                     events.push({
                         ...app,
-                        eventDate: app.deadline,
-                        eventType: "Application deadline"
+                        eventDate: app.deadline
                     });
                 }
 
@@ -211,14 +190,8 @@ function Dashboard() {
             })
             .filter((event) => {
                 const date = new Date(event.eventDate);
-
                 return !isNaN(date) && date >= today;
-            })
-            .sort(
-                (a, b) =>
-                    new Date(a.eventDate) - new Date(b.eventDate)
-            )
-            .slice(0, 3);
+            });
     }, [applications]);
 
     // STATUS CARDS
@@ -250,179 +223,108 @@ function Dashboard() {
     ];
 
     return (
-        <div className="dashboard-layout">
+        <div className="dashboard-page">
 
-            {/* SIDEBAR */}
-            <aside className="sidebar">
+            {/* DASHBOARD CONTENT */}
+            <div className="dashboard-content">
 
-                <div className="profile-section">
-                    <div className="profile-avatar">A</div>
-                    <h2>AppliedStack</h2>
-                </div>
+                {/* APPLICATION STATUS */}
+                <section className="dashboard-section">
 
-                <nav className="sidebar-navigation">
+                    <h2 className="section-title">
+                        Application Status
+                    </h2>
 
-                    <Link
-                        to="/dashboard"
-                        className="nav-link active"
-                    >
-                        <span className="nav-icon">▦</span>
-                        Dashboard
-                    </Link>
+                    <div className="status-grid">
 
-                    <Link
-                        to="/applications"
-                        className="nav-link"
-                    >
-                        <span className="nav-icon">▤</span>
-                        Applications
-                    </Link>
-
-                    <a href="#upcoming" className="nav-link">
-                        <span className="nav-icon">◷</span>
-                        Interviews
-                    </a>
-
-                    <a href="#upcoming" className="nav-link">
-                        <span className="nav-icon">▣</span>
-                        Companies
-                    </a>
-
-                </nav>
-
-                <div className="sidebar-bottom">
-
-                    <button
-                        className="nav-link sidebar-action"
-                        onClick={() =>
-                            window.scrollTo({
-                                top: 0,
-                                behavior: "smooth"
-                            })
-                        }
-                    >
-                        <span className="nav-icon">⚙</span>
-                        Settings
-                    </button>
-
-                    <button
-                        className="nav-link sidebar-action"
-                        onClick={handleLogout}
-                    >
-                        <span className="nav-icon">⇥</span>
-                        Log out
-                    </button>
-
-                </div>
-
-            </aside>
-
-            {/* MAIN DASHBOARD */}
-            <main className="dashboard-main" id="overview">
-
-                <div className="dashboard-content">
-
-                    {/* APPLICATION STATUS */}
-                    <section className="dashboard-section">
-
-                        <h2 className="section-title">
-                            Application Status
-                        </h2>
-
-                        <div className="status-grid">
-
-                            {statusCards.map((card) => (
-                                <div
-                                    className={`status-card ${card.color}`}
-                                    key={card.title}
-                                >
-                                    <div className="status-icon">
-                                        {card.icon}
-                                    </div>
-
-                                    <h3>{card.title}</h3>
-
-                                    <p>{card.count}</p>
-                                </div>
-                            ))}
-
-                        </div>
-
-                    </section>
-
-                    {/* APPLICATION OVERVIEW */}
-                    <section className="dashboard-section">
-
-                        <h2 className="section-title">
-                            Application Overview
-                        </h2>
-
-                        <div className="overview-grid">
-
-                            <div className="overview-card">
-                                <span className="overview-icon purple-text">
-                                    ▰
-                                </span>
-
-                                <h3>All Applications</h3>
-                                <p>{totalApplications}</p>
-                            </div>
-
-                            <div className="overview-card">
-                                <span className="overview-icon teal-text">
-                                    ▦
-                                </span>
-
-                                <h3>This Month</h3>
-                                <p>{currentMonthCount}</p>
-                            </div>
-
-                            <div className="overview-card">
-                                <span className="overview-icon pink-text">
-                                    ◷
-                                </span>
-
-                                <h3>Upcoming</h3>
-                                <p>{upcomingApplications.length}</p>
-                            </div>
-
-                            <div className="overview-card">
-                                <span className="overview-icon blue-text">
-                                    ✓
-                                </span>
-
-                                <h3>Completed</h3>
-                                <p>{completedCount}</p>
-                            </div>
-
-                            {/* ADD BUTTON */}
-                            <button
-                                type="button"
-                                className="overview-add-card"
-                                onClick={() => setShowAddForm(true)}
-                                aria-label="Add new application"
+                        {statusCards.map((card) => (
+                            <div
+                                className={`status-card ${card.color}`}
+                                key={card.title}
                             >
-                                <span>+</span>
-                            </button>
+                                <div className="status-icon">
+                                    {card.icon}
+                                </div>
 
+                                <h3>{card.title}</h3>
+
+                                <p>{card.count}</p>
+                            </div>
+                        ))}
+
+                    </div>
+
+                </section>
+
+                {/* APPLICATION OVERVIEW */}
+                <section className="dashboard-section">
+
+                    <h2 className="section-title">
+                        Application Overview
+                    </h2>
+
+                    <div className="overview-grid">
+
+                        <div className="overview-card">
+                            <span className="overview-icon purple-text">
+                                ▰
+                            </span>
+
+                            <h3>All Applications</h3>
+                            <p>{totalApplications}</p>
                         </div>
 
-                    </section>
+                        <div className="overview-card">
+                            <span className="overview-icon teal-text">
+                                ▦
+                            </span>
 
-                </div>
+                            <h3>This Month</h3>
+                            <p>{currentMonthCount}</p>
+                        </div>
 
-            </main>
+                        <div className="overview-card">
+                            <span className="overview-icon pink-text">
+                                ◷
+                            </span>
 
-            {/* RIGHT PANEL */}
+                            <h3>Upcoming</h3>
+                            <p>{upcomingApplications.length}</p>
+                        </div>
+
+                        <div className="overview-card">
+                            <span className="overview-icon blue-text">
+                                ✓
+                            </span>
+
+                            <h3>Completed</h3>
+                            <p>{completedCount}</p>
+                        </div>
+
+                        {/* ADD APPLICATION BUTTON */}
+                        <button
+                            type="button"
+                            className="overview-add-card"
+                            onClick={() => setShowAddForm(true)}
+                            aria-label="Add new application"
+                        >
+                            <span>+</span>
+                        </button>
+
+                    </div>
+
+                </section>
+
+            </div>
+
+            {/* APPLICATION PROGRESS PANEL */}
             <aside className="right-panel">
 
-                {/* ADD APPLICATION */}
                 <button
                     type="button"
                     className="add-application-card"
                     onClick={() => setShowAddForm(true)}
                 >
-
                     <div className="add-circle">+</div>
 
                     <h3>Add New Application</h3>
@@ -430,10 +332,8 @@ function Dashboard() {
                     <p>
                         Keep track of your next career opportunity.
                     </p>
-
                 </button>
 
-                {/* APPLICATION PROGRESS */}
                 <div className="right-widget">
 
                     <h3>Application Progress</h3>
@@ -445,7 +345,6 @@ function Dashboard() {
                     </div>
 
                     <div className="progress-track">
-
                         <div
                             className="progress-fill"
                             style={{
@@ -454,7 +353,6 @@ function Dashboard() {
                                     : "0%"
                             }}
                         />
-
                     </div>
 
                     <p className="progress-caption">
@@ -464,50 +362,6 @@ function Dashboard() {
                             )}% completed`
                             : "Your progress will appear here"}
                     </p>
-
-                </div>
-
-                {/* UPCOMING EVENTS */}
-                <div
-                    className="right-widget upcoming-widget"
-                    id="upcoming"
-                >
-
-                    <h3>Upcoming</h3>
-
-                    {upcomingApplications.length === 0 && (
-                        <p className="empty-upcoming">
-                            No upcoming interviews or responses.
-                        </p>
-                    )}
-
-                    {upcomingApplications.map((event, index) => (
-                        <div
-                            className={`upcoming-card ${
-                                index % 2 === 0
-                                    ? "upcoming-purple"
-                                    : "upcoming-pink"
-                            }`}
-                            key={`${event._id}-${event.eventType}`}
-                        >
-
-                            <div className="upcoming-icon">
-                                {event.eventType === "Interview"
-                                    ? "▦"
-                                    : "◷"}
-                            </div>
-
-                            <div>
-                                <strong>{event.companyName}</strong>
-
-                                <p>
-                                    {event.eventType},{" "}
-                                    {formatDate(event.eventDate)}
-                                </p>
-                            </div>
-
-                        </div>
-                    ))}
 
                 </div>
 
@@ -562,9 +416,7 @@ function Dashboard() {
 
                             <div className="form-grid">
 
-                                {/* COMPANY NAME */}
                                 <div className="form-field">
-
                                     <label htmlFor="companyName">
                                         Company Name *
                                     </label>
@@ -580,12 +432,9 @@ function Dashboard() {
                                         maxLength={100}
                                         required
                                     />
-
                                 </div>
 
-                                {/* ROLE */}
                                 <div className="form-field">
-
                                     <label htmlFor="role">
                                         Job Role *
                                     </label>
@@ -601,12 +450,9 @@ function Dashboard() {
                                         maxLength={100}
                                         required
                                     />
-
                                 </div>
 
-                                {/* APPLICATION DATE */}
                                 <div className="form-field">
-
                                     <label htmlFor="applicationDate">
                                         Application Date *
                                     </label>
@@ -619,12 +465,9 @@ function Dashboard() {
                                         onChange={handleFormChange}
                                         required
                                     />
-
                                 </div>
 
-                                {/* STATUS */}
                                 <div className="form-field">
-
                                     <label htmlFor="status">
                                         Application Status *
                                     </label>
@@ -636,41 +479,17 @@ function Dashboard() {
                                         onChange={handleFormChange}
                                         required
                                     >
-                                        <option value="Applied">
-                                            Applied
-                                        </option>
-
-                                        <option value="Assessment">
-                                            Assessment
-                                        </option>
-
-                                        <option value="Interview">
-                                            Interview
-                                        </option>
-
-                                        <option value="Selected">
-                                            Selected
-                                        </option>
-
-                                        <option value="Offer">
-                                            Offer
-                                        </option>
-
-                                        <option value="Rejected">
-                                            Rejected
-                                        </option>
-
-                                        <option value="Withdrawn">
-                                            Withdrawn
-                                        </option>
-
+                                        <option value="Applied">Applied</option>
+                                        <option value="Assessment">Assessment</option>
+                                        <option value="Interview">Interview</option>
+                                        <option value="Selected">Selected</option>
+                                        <option value="Offer">Offer</option>
+                                        <option value="Rejected">Rejected</option>
+                                        <option value="Withdrawn">Withdrawn</option>
                                     </select>
-
                                 </div>
 
-                                {/* DEADLINE */}
                                 <div className="form-field">
-
                                     <label htmlFor="deadline">
                                         Application Deadline
                                     </label>
@@ -682,12 +501,9 @@ function Dashboard() {
                                         value={newApplication.deadline}
                                         onChange={handleFormChange}
                                     />
-
                                 </div>
 
-                                {/* INTERVIEW DATE */}
                                 <div className="form-field">
-
                                     <label htmlFor="interviewDate">
                                         Interview Date
                                     </label>
@@ -699,12 +515,9 @@ function Dashboard() {
                                         value={newApplication.interviewDate}
                                         onChange={handleFormChange}
                                     />
-
                                 </div>
 
-                                {/* EXPECTED RESPONSE */}
                                 <div className="form-field">
-
                                     <label htmlFor="expectedResponseDate">
                                         Expected Response Date
                                     </label>
@@ -716,12 +529,9 @@ function Dashboard() {
                                         value={newApplication.expectedResponseDate}
                                         onChange={handleFormChange}
                                     />
-
                                 </div>
 
-                                {/* JOB LINK */}
                                 <div className="form-field">
-
                                     <label htmlFor="jobLink">
                                         Job Link
                                     </label>
@@ -734,12 +544,9 @@ function Dashboard() {
                                         value={newApplication.jobLink}
                                         onChange={handleFormChange}
                                     />
-
                                 </div>
 
-                                {/* NOTES */}
                                 <div className="form-field full-width">
-
                                     <label htmlFor="notes">
                                         Notes
                                     </label>
@@ -753,19 +560,16 @@ function Dashboard() {
                                         maxLength={1000}
                                         rows={3}
                                     />
-
                                 </div>
 
                             </div>
 
-                            {/* FORM ERROR */}
                             {formError && (
                                 <div className="form-error" role="alert">
                                     {formError}
                                 </div>
                             )}
 
-                            {/* FORM BUTTONS */}
                             <div className="modal-actions">
 
                                 <button
@@ -782,9 +586,7 @@ function Dashboard() {
                                     className="save-button"
                                     disabled={saving}
                                 >
-                                    {saving
-                                        ? "Saving..."
-                                        : "Save Application"}
+                                    {saving ? "Saving..." : "Save Application"}
                                 </button>
 
                             </div>

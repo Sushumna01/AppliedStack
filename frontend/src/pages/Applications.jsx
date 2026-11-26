@@ -1,7 +1,7 @@
 
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import api from "../services/api";
+import ApplicationEditModal from "../components/ApplicationEditModal";
 import "./Applications.css";
 
 function Applications() {
@@ -10,23 +10,41 @@ function Applications() {
     const [statusFilter, setStatusFilter] = useState("All");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [selectedApplication, setSelectedApplication] = useState(null);
+
+    // FETCH APPLICATIONS
+    async function fetchApplications() {
+        try {
+            setError("");
+
+            const response = await api.get("/applications");
+
+            const data = response.data;
+
+            const applicationList = Array.isArray(data)
+                ? data
+                : data.applications || [];
+
+            setApplications(applicationList);
+
+        } catch (err) {
+            console.error("Error fetching applications:", err);
+
+            setError(
+                err.response?.data?.message ||
+                "Unable to load applications. Please try again."
+            );
+
+        } finally {
+            setLoading(false);
+        }
+    }
 
     useEffect(() => {
-        const fetchApplications = async () => {
-            try {
-                const response = await api.get("/applications");
-                setApplications(response.data.applications || []);
-            } catch (err) {
-                console.error("Error fetching applications:", err);
-                setError("Unable to load applications. Please try again.");
-            } finally {
-                setLoading(false);
-            }
-        };
-
         fetchApplications();
     }, []);
 
+    // STATUS FILTER OPTIONS
     const statuses = useMemo(() => {
         return [
             ...new Set(
@@ -37,11 +55,18 @@ function Applications() {
         ];
     }, [applications]);
 
+    // SEARCH AND FILTER APPLICATIONS
     const filteredApplications = useMemo(() => {
         return applications.filter((application) => {
+            const searchValue = search.trim().toLowerCase();
+
             const matchesSearch =
-                application.companyName?.toLowerCase().includes(search.toLowerCase()) ||
-                application.role?.toLowerCase().includes(search.toLowerCase());
+                application.companyName
+                    ?.toLowerCase()
+                    .includes(searchValue) ||
+                application.role
+                    ?.toLowerCase()
+                    .includes(searchValue);
 
             const matchesStatus =
                 statusFilter === "All" ||
@@ -51,115 +76,179 @@ function Applications() {
         });
     }, [applications, search, statusFilter]);
 
+    // FORMAT DATE
     const formatDate = (date) => {
         if (!date) return "—";
 
-        return new Date(date).toLocaleDateString("en-IN", {
+        const parsedDate = new Date(date);
+
+        if (isNaN(parsedDate.getTime())) return "—";
+
+        return parsedDate.toLocaleDateString("en-IN", {
             day: "numeric",
             month: "short",
             year: "numeric"
         });
     };
 
+    // OPEN APPLICATION DETAILS
+    function handleApplicationClick(application) {
+        setSelectedApplication(application);
+    }
+
+    // CLOSE EDIT MODAL
+    function handleCloseModal() {
+        setSelectedApplication(null);
+    }
+
+    // REFRESH AFTER SUCCESSFUL UPDATE
+    async function handleApplicationUpdated() {
+        await fetchApplications();
+        setSelectedApplication(null);
+    }
+
     return (
-        <div className="applications-layout">
-            <aside className="applications-sidebar">
-                <h2>AppliedStack</h2>
+        <div className="applications-page">
 
-                <nav>
-                    <Link to="/dashboard">Dashboard</Link>
-                    <Link to="/applications" className="active">
-                        Applications
-                    </Link>
-                </nav>
-            </aside>
+            {/* PAGE HEADER */}
+            <header className="applications-header">
+                <div>
+                    <h1>My Applications</h1>
+                    <p>
+                        Manage and track all your job applications.
+                    </p>
+                </div>
+            </header>
 
-            <main className="applications-main">
-                <header className="applications-header">
-                    <div>
-                        <h1>My Applications</h1>
-                        <p>Manage and track all your job applications.</p>
+            {/* APPLICATIONS CONTENT */}
+            <section className="applications-content">
+
+                {/* SEARCH AND STATUS FILTER */}
+                <div className="applications-toolbar">
+
+                    <input
+                        type="text"
+                        placeholder="Search company or role..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        aria-label="Search company or role"
+                    />
+
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        aria-label="Filter by application status"
+                    >
+                        <option value="All">All statuses</option>
+
+                        {statuses.map((status) => (
+                            <option key={status} value={status}>
+                                {status}
+                            </option>
+                        ))}
+                    </select>
+
+                </div>
+
+                {/* LOADING STATE */}
+                {loading ? (
+                    <p className="applications-message">
+                        Loading applications...
+                    </p>
+
+                ) : error ? (
+
+                    /* ERROR STATE */
+                    <p className="applications-error" role="alert">
+                        {error}
+                    </p>
+
+                ) : filteredApplications.length === 0 ? (
+
+                    /* EMPTY STATE */
+                    <div className="applications-message">
+                        <h3>No applications found</h3>
+                        <p>
+                            Try changing your search or status filter.
+                        </p>
                     </div>
 
-                    <Link to="/dashboard" className="back-dashboard-btn">
-                        Back to Dashboard
-                    </Link>
-                </header>
+                ) : (
 
-                <section className="applications-content">
-                    <div className="applications-toolbar">
-                        <input
-                            type="text"
-                            placeholder="Search company or role..."
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
+                    /* APPLICATIONS TABLE */
+                    <div className="applications-table-wrapper">
 
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                        >
-                            <option value="All">All statuses</option>
+                        <table className="applications-list-table">
 
-                            {statuses.map((status) => (
-                                <option key={status} value={status}>
-                                    {status}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                            <thead>
+                                <tr>
+                                    <th>Company</th>
+                                    <th>Role</th>
+                                    <th>Status</th>
+                                    <th>Applied Date</th>
+                                    <th>Deadline</th>
+                                </tr>
+                            </thead>
 
-                    {loading ? (
-                        <p className="applications-message">
-                            Loading applications...
-                        </p>
-                    ) : error ? (
-                        <p className="applications-error">{error}</p>
-                    ) : filteredApplications.length === 0 ? (
-                        <p className="applications-message">
-                            No applications found.
-                        </p>
-                    ) : (
-                        <div className="applications-table-wrapper">
-                            <table className="applications-list-table">
-                                <thead>
-                                    <tr>
-                                        <th>Company</th>
-                                        <th>Role</th>
-                                        <th>Status</th>
-                                        <th>Applied Date</th>
-                                        <th>Deadline</th>
+                            <tbody>
+                                {filteredApplications.map((application) => (
+                                    <tr
+                                        key={application._id}
+                                        onClick={() =>
+                                            handleApplicationClick(application)
+                                        }
+                                        className="clickable-application-row"
+                                        title="Click to view or edit application"
+                                    >
+                                        <td>
+                                            {application.companyName}
+                                        </td>
+
+                                        <td>
+                                            {application.role || "—"}
+                                        </td>
+
+                                        <td>
+                                            <span className="application-status-badge">
+                                                {application.status}
+                                            </span>
+                                        </td>
+
+                                        <td>
+                                            {formatDate(application.applicationDate)}
+                                        </td>
+
+                                        <td>
+                                            {formatDate(application.deadline)}
+                                        </td>
                                     </tr>
-                                </thead>
+                                ))}
+                            </tbody>
 
-                                <tbody>
-                                    {filteredApplications.map((application) => (
-                                        <tr key={application._id}>
-                                            <td>{application.companyName}</td>
-                                            <td>{application.role || "—"}</td>
-                                            <td>
-                                                <span className="application-status-badge">
-                                                    {application.status}
-                                                </span>
-                                            </td>
-                                            <td>
-                                                {formatDate(application.applicationDate)}
-                                            </td>
-                                            <td>
-                                                {formatDate(application.deadline)}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    )}
-                </section>
+                        </table>
 
+                    </div>
+                )}
+
+            </section>
+
+            {/* APPLICATION COUNT */}
+            {!loading && !error && (
                 <p className="applications-count">
-                    Showing {filteredApplications.length} of {applications.length} applications
+                    Showing {filteredApplications.length} of{" "}
+                    {applications.length} applications
                 </p>
-            </main>
+            )}
+
+            {/* EDIT APPLICATION MODAL */}
+            {selectedApplication && (
+                <ApplicationEditModal
+                    application={selectedApplication}
+                    onClose={handleCloseModal}
+                    onSaved={handleApplicationUpdated}
+                />
+            )}
+
         </div>
     );
 }

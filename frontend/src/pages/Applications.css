@@ -174,3 +174,143 @@
         min-width: 650px;
     }
 }
+
+.clickable-application-row {
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.clickable-application-row:hover {
+    background-color: #f0f5ff;
+}
+
+.applications-page {
+    width: 100%;
+    min-height: 100%;
+    color: #102e68;
+    background: transparent;
+}
+
+.applications-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 28px;
+}
+
+.applications-header h1 {
+    color: #0d2e69;
+    margin: 0 0 8px;
+}
+
+.applications-header p {
+    color: #647b9e;
+    margin: 0;
+}
+
+.applications-content {
+    width: 100%;
+    background: #ffffff;
+    border: 1px solid #dce8ff;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.applications-toolbar {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 22px;
+}
+
+.applications-toolbar input,
+.applications-toolbar select {
+    padding: 12px 14px;
+    border: 1px solid #dce8ff;
+    border-radius: 9px;
+    color: #102e68;
+    background: #ffffff;
+    outline: none;
+}
+
+.applications-toolbar input {
+    flex: 1;
+    min-width: 0;
+}
+
+.applications-toolbar input:focus,
+.applications-toolbar select:focus {
+    border-color: #2875e8;
+}
+
+.applications-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.applications-list-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.applications-list-table th,
+.applications-list-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid #e7eefb;
+    white-space: nowrap;
+}
+
+.applications-list-table th {
+    color: #647b9e;
+    font-size: 13px;
+}
+
+.applications-list-table td {
+    color: #102e68;
+}
+
+.clickable-application-row {
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.clickable-application-row:hover {
+    background: #f3f7ff;
+}
+
+.application-status-badge {
+    display: inline-block;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #e7f1ff;
+    color: #2875e8;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.applications-message,
+.applications-error {
+    padding: 25px 10px;
+    text-align: center;
+    color: #647b9e;
+}
+
+.applications-error {
+    color: #d93636;
+}
+
+.applications-count {
+    margin-top: 18px;
+    color: #647b9e;
+    font-size: 13px;
+}
+
+@media (max-width: 600px) {
+    .applications-toolbar {
+        flex-direction: column;
+    }
+
+    .applications-content {
+        padding: 14px;
+    }
+}

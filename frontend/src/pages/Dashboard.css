@@ -990,3 +990,115 @@
     }
 }
 
+/* =====================================
+   DESKTOP DASHBOARD - FIT VIEWPORT
+===================================== */
+
+@media (min-width: 1201px) {
+
+    html,
+    body,
+    #root {
+        height: 100%;
+        margin: 0;
+    }
+
+    body {
+        overflow: hidden;
+    }
+
+    .dashboard-layout {
+        height: 100vh;
+        height: 100dvh;
+        min-height: 0;
+        overflow: hidden;
+        grid-template-columns: 195px minmax(0, 1fr) 340px;
+    }
+
+    /* LEFT SIDEBAR */
+    .sidebar {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .sidebar-navigation {
+        flex-shrink: 0;
+    }
+
+    .sidebar-bottom {
+        margin-top: auto;
+        flex-shrink: 0;
+        padding-bottom: 5px;
+    }
+
+    /* MAIN DASHBOARD */
+    .dashboard-main {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    .dashboard-content {
+        min-height: 0;
+    }
+
+    /* RIGHT PANEL */
+    .right-panel {
+        height: auto;
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    /* ADD APPLICATION CARD TAKES AVAILABLE SPACE */
+    .add-application-card {
+        flex: 1;
+        min-height: 0;
+    }
+
+    /* APPLICATION PROGRESS STAYS VISIBLE */
+    .right-panel > .right-widget:not(.upcoming-widget) {
+        flex-shrink: 0;
+    }
+}
+
+
+.dashboard-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    width: 100%;
+    min-height: 100%;
+    align-items: start;
+}
+
+.dashboard-page .dashboard-content {
+    min-width: 0;
+}
+
+.dashboard-page .right-panel {
+    width: 100%;
+    min-width: 0;
+    height: auto;
+}
+
+@media (max-width: 1000px) {
+    .dashboard-page {
+        grid-template-columns: 1fr;
+    }
+
+    .dashboard-page .right-panel {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard-page .right-panel {
+        grid-template-columns: 1fr;
+    }
+}
+

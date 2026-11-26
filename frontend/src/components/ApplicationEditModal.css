@@ -1,0 +1,151 @@
+
+.edit-modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(13, 29, 62, 0.62);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.edit-application-modal {
+    width: 100%;
+    max-width: 720px;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: white;
+    padding: 28px;
+    border-radius: 18px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    color: #102e68;
+}
+
+.edit-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.edit-modal-header h2 {
+    margin: 0 0 7px;
+    font-size: 22px;
+}
+
+.edit-modal-header p {
+    margin: 0;
+    color: #8295b4;
+    font-size: 13px;
+}
+
+.edit-modal-close {
+    border: none;
+    background: #f0f4fc;
+    color: #52668c;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 23px;
+    cursor: pointer;
+}
+
+.edit-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.edit-form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.edit-form-field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #52668c;
+}
+
+.edit-form-field input,
+.edit-form-field select,
+.edit-form-field textarea {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #dce4f2;
+    border-radius: 8px;
+    outline: none;
+    font: inherit;
+    font-size: 13px;
+    color: #102e68;
+    background: white;
+    box-sizing: border-box;
+}
+
+.edit-form-field input:focus,
+.edit-form-field select:focus,
+.edit-form-field textarea:focus {
+    border-color: #2875e8;
+    box-shadow: 0 0 0 3px rgba(40, 117, 232, 0.1);
+}
+
+.edit-full-width {
+    grid-column: 1 / -1;
+}
+
+.edit-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 25px;
+}
+
+.edit-cancel-button,
+.edit-save-button {
+    padding: 11px 20px;
+    border-radius: 8px;
+    border: none;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.edit-cancel-button {
+    background: #edf1f8;
+    color: #52668c;
+}
+
+.edit-save-button {
+    background: #2875e8;
+    color: white;
+}
+
+.edit-save-button:disabled,
+.edit-cancel-button:disabled,
+.edit-modal-close:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.edit-form-error {
+    color: #d93636;
+    font-size: 13px;
+    margin-top: 15px;
+}
+
+@media (max-width: 600px) {
+    .edit-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .edit-application-modal {
+        padding: 20px;
+    }
+
+    .edit-full-width {
+        grid-column: auto;
+    }
+}
