@@ -10,9 +10,16 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const app = express();
+
+const cors = require("cors");
+
 app.use(cors({
-    origin: "http://localhost:5173"
+    origin: [
+        "http://localhost:5173",
+        "https://applied-stack.vercel.app"
+    ]
 }));
+
 app.use(express.json({ limit: "2mb" }));
 app.use("/api", applicationRoutes);
 app.use("/api/auth", authRoutes);
