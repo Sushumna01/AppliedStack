@@ -1,6 +1,13 @@
-
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
+import ResumeSelectorField from "../components/ResumeSelectorField";
+import { getCompanyAvatarColor, getCompanyInitials } from "../utils/resumeUtils";
+import {
+    computeApplicationStats,
+    formatLocalDate,
+    parseLocalDate
+} from "../utils/applicationStats";
 import "./Dashboard.css";
 
 const getTodayDate = () => {
@@ -21,12 +28,28 @@ const getEmptyApplication = () => ({
     interviewDate: "",
     expectedResponseDate: "",
     jobLink: "",
+    resumeId: "",
     notes: ""
 });
+
+function formatEventChip(dateValue) {
+    const date = parseLocalDate(dateValue);
+    if (!date) {
+        return { month: "—", day: "—", full: "—" };
+    }
+    return {
+        month: date.toLocaleDateString("en-US", { month: "short" }),
+        day: String(date.getDate()),
+        full: formatLocalDate(dateValue)
+    };
+}
 
 function Dashboard() {
     // APPLICATION DATA
     const [applications, setApplications] = useState([]);
+    const [resumes, setResumes] = useState([]);
+    const [loadingResumes, setLoadingResumes] = useState(false);
+    const [userName, setUserName] = useState("");
 
     // ADD APPLICATION FORM
     const [showAddForm, setShowAddForm] = useState(false);
@@ -36,17 +59,48 @@ function Dashboard() {
         getEmptyApplication
     );
 
-    // FETCH APPLICATIONS
+    // FETCH APPLICATIONS AND PROFILE GREETING
     useEffect(() => {
-        fetchApplications();
+        let active = true;
+
+        async function loadInitialDashboard() {
+            try {
+                const [appsRes, profileRes] = await Promise.allSettled([
+                    api.get("/applications"),
+                    api.get("/settings/profile")
+                ]);
+
+                if (!active) return;
+
+                if (appsRes.status === "fulfilled") {
+                    const data = appsRes.value.data;
+                    setApplications(
+                        Array.isArray(data)
+                            ? data
+                            : data.applications || []
+                    );
+                }
+
+                if (profileRes.status === "fulfilled") {
+                    const fullName = profileRes.value.data?.profile?.name || "";
+                    setUserName(fullName.split(/\s+/)[0] || "");
+                }
+            } catch (err) {
+                console.error("Error loading dashboard:", err);
+            }
+        }
+
+        loadInitialDashboard();
+
+        return () => {
+            active = false;
+        };
     }, []);
 
     async function fetchApplications() {
         try {
             const response = await api.get("/applications");
-
             const data = response.data;
-
             setApplications(
                 Array.isArray(data)
                     ? data
@@ -55,6 +109,23 @@ function Dashboard() {
         } catch (err) {
             console.error("Error fetching applications:", err);
         }
+    }
+
+    async function fetchResumes() {
+        try {
+            setLoadingResumes(true);
+            const response = await api.get("/resumes");
+            setResumes(response.data.resumes || []);
+        } catch (err) {
+            console.error("Error fetching resumes:", err);
+        } finally {
+            setLoadingResumes(false);
+        }
+    }
+
+    function openAddForm() {
+        setShowAddForm(true);
+        fetchResumes();
     }
 
     // FORM HANDLING
@@ -89,6 +160,7 @@ function Dashboard() {
                 expectedResponseDate:
                     newApplication.expectedResponseDate || null,
                 jobLink: newApplication.jobLink.trim() || undefined,
+                resumeId: newApplication.resumeId || null,
                 notes: newApplication.notes.trim()
             };
 
@@ -115,261 +187,307 @@ function Dashboard() {
         }
     }
 
-    // DASHBOARD STATISTICS
-    const totalApplications = applications.length;
+    // DASHBOARD STATISTICS (SINGLE SOURCE OF TRUTH)
+    const stats = useMemo(
+        () => computeApplicationStats(applications),
+        [applications]
+    );
 
-    const appliedCount = applications.filter(
-        (app) => app.status === "Applied"
-    ).length;
-
-    const assessmentCount = applications.filter(
-        (app) => app.status === "Assessment"
-    ).length;
-
-    const interviewCount = applications.filter(
-        (app) => app.status === "Interview"
-    ).length;
-
-    const offerCount = applications.filter(
-        (app) =>
-            app.status === "Offer" ||
-            app.status === "Selected"
-    ).length;
-
-    const completedCount = applications.filter(
-        (app) =>
-            app.status === "Rejected" ||
-            app.status === "Withdrawn" ||
-            app.status === "Offer" ||
-            app.status === "Selected"
-    ).length;
-
-    const currentMonthCount = applications.filter((app) => {
-        if (!app.applicationDate) return false;
-
-        const date = new Date(app.applicationDate);
-        const today = new Date();
-
-        return (
-            date.getMonth() === today.getMonth() &&
-            date.getFullYear() === today.getFullYear()
-        );
-    }).length;
-
-    // UPCOMING EVENTS COUNT
-    const upcomingApplications = useMemo(() => {
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        return applications
-            .flatMap((app) => {
-                const events = [];
-
-                if (app.interviewDate) {
-                    events.push({
-                        ...app,
-                        eventDate: app.interviewDate
-                    });
-                }
-
-                if (app.expectedResponseDate) {
-                    events.push({
-                        ...app,
-                        eventDate: app.expectedResponseDate
-                    });
-                }
-
-                if (app.deadline) {
-                    events.push({
-                        ...app,
-                        eventDate: app.deadline
-                    });
-                }
-
-                return events;
-            })
-            .filter((event) => {
-                const date = new Date(event.eventDate);
-                return !isNaN(date) && date >= today;
-            });
-    }, [applications]);
+    const {
+        totalApplications,
+        statusCounts,
+        currentMonthCount,
+        completedCount,
+        completionRate,
+        upcomingApplicationsCount,
+        upcomingEvents,
+        recentApplications
+    } = stats;
 
     // STATUS CARDS
     const statusCards = [
         {
             title: "Applied",
-            count: appliedCount,
+            tag: "Submitted",
+            count: statusCounts.Applied,
             icon: "✉",
-            color: "purple"
+            color: "indigo"
         },
         {
             title: "Assessment",
-            count: assessmentCount,
+            tag: "Online Test",
+            count: statusCounts.Assessment,
             icon: "▤",
             color: "teal"
         },
         {
             title: "Interview",
-            count: interviewCount,
+            tag: "Active Stage",
+            count: statusCounts.Interview,
             icon: "♙",
             color: "pink"
         },
         {
             title: "Offers",
-            count: offerCount,
+            tag: "Offer",
+            count: statusCounts.Offer,
             icon: "★",
-            color: "blue"
+            color: "green"
         }
     ];
 
     return (
         <div className="dashboard-page">
-
-            {/* DASHBOARD CONTENT */}
-            <div className="dashboard-content">
-
-                {/* APPLICATION STATUS */}
-                <section className="dashboard-section">
-
-                    <h2 className="section-title">
-                        Application Status
-                    </h2>
-
-                    <div className="status-grid">
-
-                        {statusCards.map((card) => (
-                            <div
-                                className={`status-card ${card.color}`}
-                                key={card.title}
-                            >
-                                <div className="status-icon">
-                                    {card.icon}
-                                </div>
-
-                                <h3>{card.title}</h3>
-
-                                <p>{card.count}</p>
-                            </div>
-                        ))}
-
-                    </div>
-
-                </section>
-
-                {/* APPLICATION OVERVIEW */}
-                <section className="dashboard-section">
-
-                    <h2 className="section-title">
-                        Application Overview
-                    </h2>
-
-                    <div className="overview-grid">
-
-                        <div className="overview-card">
-                            <span className="overview-icon purple-text">
-                                ▰
-                            </span>
-
-                            <h3>All Applications</h3>
-                            <p>{totalApplications}</p>
-                        </div>
-
-                        <div className="overview-card">
-                            <span className="overview-icon teal-text">
-                                ▦
-                            </span>
-
-                            <h3>This Month</h3>
-                            <p>{currentMonthCount}</p>
-                        </div>
-
-                        <div className="overview-card">
-                            <span className="overview-icon pink-text">
-                                ◷
-                            </span>
-
-                            <h3>Upcoming</h3>
-                            <p>{upcomingApplications.length}</p>
-                        </div>
-
-                        <div className="overview-card">
-                            <span className="overview-icon blue-text">
-                                ✓
-                            </span>
-
-                            <h3>Completed</h3>
-                            <p>{completedCount}</p>
-                        </div>
-
-                        {/* ADD APPLICATION BUTTON */}
-                        <button
-                            type="button"
-                            className="overview-add-card"
-                            onClick={() => setShowAddForm(true)}
-                            aria-label="Add new application"
-                        >
-                            <span>+</span>
-                        </button>
-
-                    </div>
-
-                </section>
-
-            </div>
-
-            {/* APPLICATION PROGRESS PANEL */}
-            <aside className="right-panel">
-
-                <button
-                    type="button"
-                    className="add-application-card"
-                    onClick={() => setShowAddForm(true)}
-                >
-                    <div className="add-circle">+</div>
-
-                    <h3>Add New Application</h3>
-
+            {/* HERO HEADER */}
+            <header className="dashboard-hero">
+                <div>
+                    <span className="dashboard-hero-badge">
+                        <span className="dashboard-hero-dot" />
+                        Career Pipeline Overview
+                    </span>
+                    <h1>Welcome back{userName ? `, ${userName}` : ""}!</h1>
                     <p>
-                        Keep track of your next career opportunity.
+                        Track your internship and job applications, upcoming interviews, and
+                        overall progress in one workspace.
                     </p>
-                </button>
-
-                <div className="right-widget">
-
-                    <h3>Application Progress</h3>
-
-                    <div className="progress-info">
-                        <span>
-                            {completedCount} of {totalApplications} applications completed
-                        </span>
-                    </div>
-
-                    <div className="progress-track">
-                        <div
-                            className="progress-fill"
-                            style={{
-                                width: totalApplications
-                                    ? `${(completedCount / totalApplications) * 100}%`
-                                    : "0%"
-                            }}
-                        />
-                    </div>
-
-                    <p className="progress-caption">
-                        {totalApplications
-                            ? `${Math.round(
-                                (completedCount / totalApplications) * 100
-                            )}% completed`
-                            : "Your progress will appear here"}
-                    </p>
-
                 </div>
 
-            </aside>
+                <div className="dashboard-hero-actions">
+                    <Link to="/applications" className="dash-btn-secondary">
+                        View All Applications
+                    </Link>
+                    <button
+                        type="button"
+                        className="dash-btn-primary"
+                        onClick={openAddForm}
+                    >
+                        + Add Application
+                    </button>
+                </div>
+            </header>
+
+            <div className="dashboard-grid-layout">
+                {/* MAIN LEFT COLUMN */}
+                <div className="dashboard-content">
+                    {/* APPLICATION STATUS CARDS */}
+                    <section className="dashboard-section">
+                        <div className="section-header-inline">
+                            <h2 className="section-title">Application Status</h2>
+                        </div>
+
+                        <div className="status-grid">
+                            {statusCards.map((card) => (
+                                <div
+                                    className={`status-card ${card.color}`}
+                                    key={card.title}
+                                >
+                                    <div className="status-card-top">
+                                        <div className="status-icon">
+                                            {card.icon}
+                                        </div>
+                                        <span className="status-pill-tag">
+                                            {card.tag}
+                                        </span>
+                                    </div>
+
+                                    <div>
+                                        <h3>{card.title}</h3>
+                                        <p>{card.count}</p>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </section>
+
+                    {/* APPLICATION OVERVIEW CARDS */}
+                    <section className="dashboard-section">
+                        <div className="section-header-inline">
+                            <h2 className="section-title">Application Overview</h2>
+                        </div>
+
+                        <div className="overview-grid">
+                            <div className="overview-card">
+                                <span className="overview-icon-box blue">▰</span>
+                                <h3>Total Applications</h3>
+                                <p>{totalApplications}</p>
+                            </div>
+
+                            <div className="overview-card">
+                                <span className="overview-icon-box orange">▦</span>
+                                <h3>This Month</h3>
+                                <p>{currentMonthCount}</p>
+                            </div>
+
+                            <div className="overview-card">
+                                <span className="overview-icon-box purple">◷</span>
+                                <h3>Upcoming</h3>
+                                <p>{upcomingApplicationsCount}</p>
+                            </div>
+
+                            <div className="overview-card">
+                                <span className="overview-icon-box teal">✓</span>
+                                <h3>Completed</h3>
+                                <p>{completedCount}</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="overview-add-card"
+                                onClick={openAddForm}
+                                aria-label="Add new application"
+                            >
+                                <span>+</span>
+                                <small>New Role</small>
+                            </button>
+                        </div>
+                    </section>
+
+                    {/* RECENT APPLICATIONS */}
+                    <section className="dashboard-section">
+                        <div className="section-header-inline">
+                            <h2 className="section-title">Recent Applications</h2>
+                            <Link to="/applications" className="section-link">
+                                Manage all →
+                            </Link>
+                        </div>
+
+                        <div className="recent-apps-card">
+                            {recentApplications.length === 0 ? (
+                                <div className="recent-empty-box">
+                                    No applications yet. Click{" "}
+                                    <strong>+ Add Application</strong> to log your first
+                                    opportunity.
+                                </div>
+                            ) : (
+                                <div className="recent-apps-list">
+                                    {recentApplications.map((app) => (
+                                        <div className="recent-app-row" key={app._id}>
+                                            <div className="recent-company-wrap">
+                                                <div
+                                                    className="recent-company-avatar"
+                                                    style={{
+                                                        background: getCompanyAvatarColor(
+                                                            app.companyName
+                                                        )
+                                                    }}
+                                                >
+                                                    {getCompanyInitials(app.companyName)}
+                                                </div>
+                                                <div className="recent-company-text">
+                                                    <strong>{app.companyName}</strong>
+                                                    <span>{app.role}</span>
+                                                </div>
+                                            </div>
+
+                                            <span className="recent-meta-col">
+                                                {formatEventChip(app.applicationDate).full}
+                                            </span>
+
+                                            <span
+                                                className={`recent-resume-chip ${
+                                                    app.resume ? "" : "empty"
+                                                }`}
+                                            >
+                                                {app.resume
+                                                    ? app.resume.name
+                                                    : "No resume"}
+                                            </span>
+
+                                            <span
+                                                className={`dash-status-badge ${String(
+                                                    app.status || "applied"
+                                                ).toLowerCase()}`}
+                                            >
+                                                {app.status}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                </div>
+
+                {/* RIGHT SUMMARY PANEL */}
+                <aside className="dashboard-right-panel">
+                    {/* APPLICATION PROGRESS */}
+                    <div className="dash-side-card">
+                        <div className="dash-side-card-head">
+                            <h3>Application Progress</h3>
+                            <span className="progress-percent-pill">
+                                {completionRate}%
+                            </span>
+                        </div>
+
+                        <div className="progress-info">
+                            {completedCount} of {totalApplications} applications reached a
+                            final outcome
+                        </div>
+
+                        <div className="progress-track">
+                            <div
+                                className="progress-fill"
+                                style={{ width: `${completionRate}%` }}
+                            />
+                        </div>
+
+                        <p className="progress-caption">
+                            {totalApplications
+                                ? `${totalApplications - completedCount} active applications still in progress`
+                                : "Your progress bar updates as applications move forward"}
+                        </p>
+                    </div>
+
+                    {/* UPCOMING ACTIVITIES */}
+                    <div className="dash-side-card">
+                        <div className="dash-side-card-head">
+                            <h3>Upcoming Activities</h3>
+                            <Link to="/upcoming" className="section-link">
+                                View all →
+                            </Link>
+                        </div>
+
+                        {upcomingEvents.length === 0 ? (
+                            <div className="empty-upcoming-box">
+                                No upcoming interviews, deadlines, or expected responses
+                                scheduled yet.
+                            </div>
+                        ) : (
+                            <div className="upcoming-events-stack">
+                                {upcomingEvents.slice(0, 5).map((event, idx) => {
+                                    const chip = formatEventChip(event.eventDate);
+                                    return (
+                                        <div
+                                            className="upcoming-event-item"
+                                            key={`${event._id}-${event.eventType}-${idx}`}
+                                        >
+                                            <div
+                                                className={`event-date-chip ${event.eventType}`}
+                                            >
+                                                <span>{chip.month}</span>
+                                                <strong>{chip.day}</strong>
+                                            </div>
+
+                                            <div className="event-info">
+                                                <strong>{event.companyName}</strong>
+                                                <p>{event.role}</p>
+                                                <span
+                                                    className={`event-type-tag ${event.eventType}`}
+                                                >
+                                                    {event.eventLabel}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </aside>
+            </div>
 
             {/* ADD APPLICATION MODAL */}
             {showAddForm && (
-
                 <div
                     className="modal-overlay"
                     onMouseDown={(event) => {
@@ -378,24 +496,19 @@ function Dashboard() {
                         }
                     }}
                 >
-
                     <div
                         className="application-modal"
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="add-application-title"
                     >
-
-                        {/* MODAL HEADER */}
                         <div className="modal-header">
-
                             <div>
                                 <h2 id="add-application-title">
                                     Add New Application
                                 </h2>
-
                                 <p>
-                                    Enter the details of your internship or job.
+                                    Enter the details of your internship or job opportunity.
                                 </p>
                             </div>
 
@@ -408,19 +521,14 @@ function Dashboard() {
                             >
                                 ×
                             </button>
-
                         </div>
 
-                        {/* APPLICATION FORM */}
                         <form onSubmit={handleAddApplication}>
-
                             <div className="form-grid">
-
                                 <div className="form-field">
                                     <label htmlFor="companyName">
                                         Company Name *
                                     </label>
-
                                     <input
                                         id="companyName"
                                         type="text"
@@ -438,7 +546,6 @@ function Dashboard() {
                                     <label htmlFor="role">
                                         Job Role *
                                     </label>
-
                                     <input
                                         id="role"
                                         type="text"
@@ -456,7 +563,6 @@ function Dashboard() {
                                     <label htmlFor="applicationDate">
                                         Application Date *
                                     </label>
-
                                     <input
                                         id="applicationDate"
                                         type="date"
@@ -471,7 +577,6 @@ function Dashboard() {
                                     <label htmlFor="status">
                                         Application Status *
                                     </label>
-
                                     <select
                                         id="status"
                                         name="status"
@@ -481,6 +586,7 @@ function Dashboard() {
                                     >
                                         <option value="Applied">Applied</option>
                                         <option value="Assessment">Assessment</option>
+                                        <option value="Shortlisted">Shortlisted</option>
                                         <option value="Interview">Interview</option>
                                         <option value="Selected">Selected</option>
                                         <option value="Offer">Offer</option>
@@ -493,7 +599,6 @@ function Dashboard() {
                                     <label htmlFor="deadline">
                                         Application Deadline
                                     </label>
-
                                     <input
                                         id="deadline"
                                         type="date"
@@ -507,7 +612,6 @@ function Dashboard() {
                                     <label htmlFor="interviewDate">
                                         Interview Date
                                     </label>
-
                                     <input
                                         id="interviewDate"
                                         type="date"
@@ -521,7 +625,6 @@ function Dashboard() {
                                     <label htmlFor="expectedResponseDate">
                                         Expected Response Date
                                     </label>
-
                                     <input
                                         id="expectedResponseDate"
                                         type="date"
@@ -535,7 +638,6 @@ function Dashboard() {
                                     <label htmlFor="jobLink">
                                         Job Link
                                     </label>
-
                                     <input
                                         id="jobLink"
                                         type="url"
@@ -547,10 +649,31 @@ function Dashboard() {
                                 </div>
 
                                 <div className="form-field full-width">
+                                    <ResumeSelectorField
+                                        id="dashboard-resume-select"
+                                        value={newApplication.resumeId}
+                                        onChange={(resumeId) =>
+                                            setNewApplication((previous) => ({
+                                                ...previous,
+                                                resumeId
+                                            }))
+                                        }
+                                        resumes={resumes}
+                                        loadingResumes={loadingResumes}
+                                        onResumeUploaded={(createdResume) =>
+                                            setResumes((previous) => [
+                                                createdResume,
+                                                ...previous
+                                            ])
+                                        }
+                                        disabled={saving}
+                                    />
+                                </div>
+
+                                <div className="form-field full-width">
                                     <label htmlFor="notes">
                                         Notes
                                     </label>
-
                                     <textarea
                                         id="notes"
                                         name="notes"
@@ -561,7 +684,6 @@ function Dashboard() {
                                         rows={3}
                                     />
                                 </div>
-
                             </div>
 
                             {formError && (
@@ -571,7 +693,6 @@ function Dashboard() {
                             )}
 
                             <div className="modal-actions">
-
                                 <button
                                     type="button"
                                     className="cancel-button"
@@ -588,17 +709,11 @@ function Dashboard() {
                                 >
                                     {saving ? "Saving..." : "Save Application"}
                                 </button>
-
                             </div>
-
                         </form>
-
                     </div>
-
                 </div>
-
             )}
-
         </div>
     );
 }

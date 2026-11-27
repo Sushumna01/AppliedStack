@@ -1,7 +1,13 @@
-
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../services/api";
 import ApplicationEditModal from "../components/ApplicationEditModal";
+import { getCompanyAvatarColor, getCompanyInitials } from "../utils/resumeUtils";
+import {
+    APPLICATION_STATUSES,
+    computeApplicationStats,
+    formatLocalDate
+} from "../utils/applicationStats";
 import "./Applications.css";
 
 function Applications() {
@@ -18,15 +24,12 @@ function Applications() {
             setError("");
 
             const response = await api.get("/applications");
-
             const data = response.data;
-
             const applicationList = Array.isArray(data)
                 ? data
                 : data.applications || [];
 
             setApplications(applicationList);
-
         } catch (err) {
             console.error("Error fetching applications:", err);
 
@@ -34,26 +37,56 @@ function Applications() {
                 err.response?.data?.message ||
                 "Unable to load applications. Please try again."
             );
-
         } finally {
             setLoading(false);
         }
     }
 
     useEffect(() => {
-        fetchApplications();
+        let active = true;
+
+        async function loadInitial() {
+            try {
+                const response = await api.get("/applications");
+                if (!active) return;
+
+                const data = response.data;
+                const applicationList = Array.isArray(data)
+                    ? data
+                    : data.applications || [];
+
+                setApplications(applicationList);
+                setError("");
+            } catch (err) {
+                if (!active) return;
+                console.error("Error fetching applications:", err);
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load applications. Please try again."
+                );
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
+            }
+        }
+
+        loadInitial();
+
+        return () => {
+            active = false;
+        };
     }, []);
 
-    // STATUS FILTER OPTIONS
+    // STATUS COUNTS & FILTER OPTIONS (SYNCHRONIZED WITH DASHBOARD)
+    const { statusCounts } = useMemo(
+        () => computeApplicationStats(applications),
+        [applications]
+    );
+
     const statuses = useMemo(() => {
-        return [
-            ...new Set(
-                applications
-                    .map((application) => application.status)
-                    .filter(Boolean)
-            )
-        ];
-    }, [applications]);
+        return APPLICATION_STATUSES.filter((status) => statusCounts[status] > 0);
+    }, [statusCounts]);
 
     // SEARCH AND FILTER APPLICATIONS
     const filteredApplications = useMemo(() => {
@@ -66,6 +99,9 @@ function Applications() {
                     .includes(searchValue) ||
                 application.role
                     ?.toLowerCase()
+                    .includes(searchValue) ||
+                application.resume?.name
+                    ?.toLowerCase()
                     .includes(searchValue);
 
             const matchesStatus =
@@ -76,32 +112,17 @@ function Applications() {
         });
     }, [applications, search, statusFilter]);
 
-    // FORMAT DATE
-    const formatDate = (date) => {
-        if (!date) return "—";
+    // FORMAT DATE (TIMEZONE-SAFE LOCAL CALENDAR)
+    const formatDate = (date) => formatLocalDate(date);
 
-        const parsedDate = new Date(date);
-
-        if (isNaN(parsedDate.getTime())) return "—";
-
-        return parsedDate.toLocaleDateString("en-IN", {
-            day: "numeric",
-            month: "short",
-            year: "numeric"
-        });
-    };
-
-    // OPEN APPLICATION DETAILS
     function handleApplicationClick(application) {
         setSelectedApplication(application);
     }
 
-    // CLOSE EDIT MODAL
     function handleCloseModal() {
         setSelectedApplication(null);
     }
 
-    // REFRESH AFTER SUCCESSFUL UPDATE
     async function handleApplicationUpdated() {
         await fetchApplications();
         setSelectedApplication(null);
@@ -109,30 +130,62 @@ function Applications() {
 
     return (
         <div className="applications-page">
-
             {/* PAGE HEADER */}
             <header className="applications-header">
                 <div>
                     <h1>My Applications</h1>
                     <p>
-                        Manage and track all your job applications.
+                        Search, filter, and update all your job and internship applications.
                     </p>
+                </div>
+
+                <div className="applications-header-badges">
+                    <span className="apps-total-pill">
+                        {applications.length}{" "}
+                        {applications.length === 1 ? "Application" : "Applications"}
+                    </span>
+                    <Link to="/resumes" className="apps-resumes-link">
+                        Manage Resumes →
+                    </Link>
                 </div>
             </header>
 
             {/* APPLICATIONS CONTENT */}
             <section className="applications-content">
-
                 {/* SEARCH AND STATUS FILTER */}
                 <div className="applications-toolbar">
-
-                    <input
-                        type="text"
-                        placeholder="Search company or role..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Search company or role"
-                    />
+                    <div className="apps-search-box">
+                        <svg
+                            className="apps-search-icon"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                        <input
+                            type="text"
+                            placeholder="Search company, role, or attached resume..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            aria-label="Search company or role"
+                        />
+                        {search && (
+                            <button
+                                type="button"
+                                className="apps-clear-search"
+                                onClick={() => setSearch("")}
+                                aria-label="Clear search"
+                            >
+                                ×
+                            </button>
+                        )}
+                    </div>
 
                     <select
                         value={statusFilter}
@@ -147,46 +200,65 @@ function Applications() {
                             </option>
                         ))}
                     </select>
-
                 </div>
+
+                {/* QUICK STATUS FILTER CHIPS */}
+                {statuses.length > 0 && (
+                    <div className="apps-filter-chips">
+                        <button
+                            type="button"
+                            className={`apps-filter-chip ${
+                                statusFilter === "All" ? "active" : ""
+                            }`}
+                            onClick={() => setStatusFilter("All")}
+                        >
+                            All ({applications.length})
+                        </button>
+                        {statuses.map((status) => (
+                            <button
+                                key={status}
+                                type="button"
+                                className={`apps-filter-chip ${
+                                    statusFilter === status ? "active" : ""
+                                }`}
+                                onClick={() => setStatusFilter(status)}
+                            >
+                                {status} ({statusCounts[status]})
+                            </button>
+                        ))}
+                    </div>
+                )}
 
                 {/* LOADING STATE */}
                 {loading ? (
                     <p className="applications-message">
                         Loading applications...
                     </p>
-
                 ) : error ? (
-
-                    /* ERROR STATE */
                     <p className="applications-error" role="alert">
                         {error}
                     </p>
-
                 ) : filteredApplications.length === 0 ? (
-
-                    /* EMPTY STATE */
                     <div className="applications-message">
                         <h3>No applications found</h3>
                         <p>
-                            Try changing your search or status filter.
+                            {applications.length === 0
+                                ? "Add your first job or internship application from the Dashboard."
+                                : "Try changing your search or status filter."}
                         </p>
                     </div>
-
                 ) : (
-
-                    /* APPLICATIONS TABLE */
                     <div className="applications-table-wrapper">
-
                         <table className="applications-list-table">
-
                             <thead>
                                 <tr>
                                     <th>Company</th>
                                     <th>Role</th>
                                     <th>Status</th>
+                                    <th>Resume</th>
                                     <th>Applied Date</th>
                                     <th>Deadline</th>
+                                    <th>Action</th>
                                 </tr>
                             </thead>
 
@@ -201,44 +273,82 @@ function Applications() {
                                         title="Click to view or edit application"
                                     >
                                         <td>
-                                            {application.companyName}
+                                            <div className="apps-company-cell">
+                                                <span
+                                                    className="apps-company-avatar"
+                                                    style={{
+                                                        background:
+                                                            getCompanyAvatarColor(
+                                                                application.companyName
+                                                            )
+                                                    }}
+                                                >
+                                                    {getCompanyInitials(
+                                                        application.companyName
+                                                    )}
+                                                </span>
+                                                <span className="apps-company-name">
+                                                    {application.companyName}
+                                                </span>
+                                            </div>
                                         </td>
 
-                                        <td>
-                                            {application.role || "—"}
-                                        </td>
+                                        <td>{application.role || "—"}</td>
 
                                         <td>
-                                            <span className="application-status-badge">
+                                            <span
+                                                className={`application-status-badge ${String(
+                                                    application.status || "applied"
+                                                ).toLowerCase()}`}
+                                            >
                                                 {application.status}
                                             </span>
                                         </td>
 
                                         <td>
-                                            {formatDate(application.applicationDate)}
+                                            {application.resume ? (
+                                                <span className="apps-resume-pill">
+                                                    {application.resume.name}
+                                                </span>
+                                            ) : (
+                                                <span className="apps-resume-pill empty">
+                                                    No resume attached
+                                                </span>
+                                            )}
                                         </td>
 
+                                        <td>{formatDate(application.applicationDate)}</td>
+
+                                        <td>{formatDate(application.deadline)}</td>
+
                                         <td>
-                                            {formatDate(application.deadline)}
+                                            <button
+                                                type="button"
+                                                className="apps-edit-btn"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleApplicationClick(
+                                                        application
+                                                    );
+                                                }}
+                                            >
+                                                Edit
+                                            </button>
                                         </td>
                                     </tr>
                                 ))}
                             </tbody>
-
                         </table>
-
                     </div>
                 )}
 
+                {!loading && !error && (
+                    <p className="applications-count">
+                        Showing {filteredApplications.length} of{" "}
+                        {applications.length} applications
+                    </p>
+                )}
             </section>
-
-            {/* APPLICATION COUNT */}
-            {!loading && !error && (
-                <p className="applications-count">
-                    Showing {filteredApplications.length} of{" "}
-                    {applications.length} applications
-                </p>
-            )}
 
             {/* EDIT APPLICATION MODAL */}
             {selectedApplication && (
@@ -248,7 +358,6 @@ function Applications() {
                     onSaved={handleApplicationUpdated}
                 />
             )}
-
         </div>
     );
 }

@@ -3,6 +3,8 @@ require("dotenv").config();
 const errorMiddleware = require("./middleware/errorMiddleware");
 const applicationRoutes = require("./routes/applicationRoutes");
 const authRoutes = require("./routes/authRoutes");
+const settingsRoutes = require("./routes/settingsRoutes");
+const resumeRoutes = require("./routes/resumeRoutes");
 const { protect } = require("./middleware/authMiddleware");
 const express = require("express");
 const mongoose = require("mongoose");
@@ -11,9 +13,11 @@ const app = express();
 app.use(cors({
     origin: "http://localhost:5173"
 }));
-app.use(express.json());
+app.use(express.json({ limit: "2mb" }));
 app.use("/api", applicationRoutes);
 app.use("/api/auth", authRoutes);
+app.use("/api/settings", settingsRoutes);
+app.use("/api/resumes", resumeRoutes);
 
 app.get("/api/auth/test", protect, (req, res) => {
   res.status(200).json({

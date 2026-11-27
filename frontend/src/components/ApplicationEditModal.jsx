@@ -1,6 +1,6 @@
-
 import { useEffect, useState } from "react";
 import api from "../services/api";
+import ResumeSelectorField from "./ResumeSelectorField";
 import "./ApplicationEditModal.css";
 
 const STATUS_OPTIONS = [
@@ -25,6 +25,11 @@ function getFormData(application) {
         expectedResponseDate:
             application.expectedResponseDate?.slice(0, 10) || "",
         jobLink: application.jobLink || "",
+        resumeId:
+            application.resume?._id ||
+            application.resume?.id ||
+            (typeof application.resume === "string" ? application.resume : "") ||
+            "",
         notes: application.notes || ""
     };
 }
@@ -33,6 +38,8 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
     const [formData, setFormData] = useState(() =>
         getFormData(application)
     );
+    const [resumes, setResumes] = useState([]);
+    const [loadingResumes, setLoadingResumes] = useState(true);
 
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -42,10 +49,34 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
         setError("");
     }, [application]);
 
+    useEffect(() => {
+        let active = true;
+
+        async function loadResumes() {
+            try {
+                const response = await api.get("/resumes");
+                if (!active) return;
+                setResumes(response.data.resumes || []);
+            } catch (err) {
+                console.error("Error fetching resumes:", err);
+            } finally {
+                if (active) {
+                    setLoadingResumes(false);
+                }
+            }
+        }
+
+        loadResumes();
+
+        return () => {
+            active = false;
+        };
+    }, []);
+
     function handleChange(event) {
         const { name, value } = event.target;
 
-        setFormData(previous => ({
+        setFormData((previous) => ({
             ...previous,
             [name]: value
         }));
@@ -65,6 +96,7 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
                 expectedResponseDate:
                     formData.expectedResponseDate || null,
                 jobLink: formData.jobLink.trim() || "",
+                resumeId: formData.resumeId || null,
                 notes: formData.notes.trim()
             };
 
@@ -99,7 +131,7 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
         >
             <div
                 className="edit-application-modal"
-                onClick={event => event.stopPropagation()}
+                onClick={(event) => event.stopPropagation()}
             >
                 <div className="edit-modal-header">
                     <div>
@@ -170,7 +202,7 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
                                     </option>
                                 )}
 
-                                {STATUS_OPTIONS.map(status => (
+                                {STATUS_OPTIONS.map((status) => (
                                     <option key={status} value={status}>
                                         {status}
                                     </option>
@@ -216,6 +248,28 @@ function ApplicationEditModal({ application, onClose, onSaved }) {
                                 value={formData.jobLink}
                                 onChange={handleChange}
                                 placeholder="https://..."
+                            />
+                        </div>
+
+                        <div className="edit-form-field edit-full-width">
+                            <ResumeSelectorField
+                                id="edit-application-resume-select"
+                                value={formData.resumeId}
+                                onChange={(resumeId) =>
+                                    setFormData((previous) => ({
+                                        ...previous,
+                                        resumeId
+                                    }))
+                                }
+                                resumes={resumes}
+                                loadingResumes={loadingResumes}
+                                onResumeUploaded={(createdResume) =>
+                                    setResumes((previous) => [
+                                        createdResume,
+                                        ...previous
+                                    ])
+                                }
+                                disabled={saving}
                             />
                         </div>
 

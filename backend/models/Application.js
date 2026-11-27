@@ -68,6 +68,12 @@ const applicationSchema = new mongoose.Schema({
         type: String,
         trim: true,
         maxlength: 1000
+    },
+
+    resume: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Resume",
+        default: null
     }
 
 });

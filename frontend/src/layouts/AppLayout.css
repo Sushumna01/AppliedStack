@@ -1,6 +1,5 @@
-
 /* =================================
-   MAIN APPLICATION LAYOUT
+   MAIN APPLICATION LAYOUT (SHARED SHELL)
 ================================= */
 
 .app-layout {
@@ -8,22 +7,30 @@
     grid-template-columns: 225px minmax(0, 1fr);
     min-height: 100vh;
     width: 100%;
-    background: #eaf2ff;
-    overflow: hidden;
+    background: var(--background);
+    color: var(--text-primary);
 }
 
 /* =================================
-   SIDEBAR
+   PERMANENT LEFT SIDEBAR
 ================================= */
 
 .app-layout .sidebar {
     width: 225px;
     min-width: 225px;
-    min-height: 100vh;
-    height: 100%;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    background: #0b3479;
+    color: #ffffff;
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0;
     box-sizing: border-box;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    z-index: 40;
 }
 
 /* =================================
@@ -33,12 +40,10 @@
 .app-main {
     min-width: 0;
     min-height: 100vh;
-    height: 100vh;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding: 32px 30px;
-    background: #eaf2ff;
+    padding: 32px 36px;
+    background: var(--background);
     box-sizing: border-box;
+    overflow-x: hidden;
 }
 
 .app-main > * {
@@ -52,30 +57,43 @@
 .app-layout .profile-section {
     display: flex;
     flex-direction: column;
-    align-items: left;
-    justify-content: left;
+    align-items: center;
+    justify-content: center;
     gap: 10px;
-    padding: 28px 12px 35px;
+    padding: 24px 16px 22px;
+    text-align: center;
 }
 
 .app-layout .app-logo {
-    width: 58px;
-    height: 58px;
+    width: 44px;
+    height: 44px;
     display: flex;
-    align-items: Left;
-    justify-content: Left;
-    border-radius: 18px;
-    background: linear-gradient(135deg, #ffffff, #dce8ff);
-    font-size: 32px;
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    box-shadow: 0 6px 16px rgba(4, 18, 48, 0.28);
+}
+
+.app-layout .app-logo svg {
+    width: 22px;
+    height: 22px;
 }
 
 .app-layout .profile-section h2 {
     margin: 0;
     color: #ffffff;
-    font-size: 21px;
-    font-weight: 700;
-    text-align: left;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.app-layout .profile-section .brand-highlight {
+    color: #93c5fd;
 }
 
 /* =================================
@@ -85,66 +103,141 @@
 .app-layout .sidebar-navigation {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    padding: 15px 17px;
+    gap: 8px;
+    padding: 6px 12px 14px;
 }
 
 .app-layout .nav-link {
     display: flex;
-    align-items: left;
-    gap: 12px;
+    align-items: center;
+    gap: 10px;
     width: 100%;
-    min-height: 51px;
-    padding: 12px 14px;
+    min-height: 46px;
+    padding: 10px 12px;
     box-sizing: border-box;
     border: none;
-    border-radius: 12px;
+    border-radius: 11px;
     background: transparent;
-    color: #ffffff;
+    color: #e2ecff;
     text-decoration: none;
     font-family: inherit;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 600;
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.2s ease, transform 0.2s ease;
+    transition: background 0.18s ease, color 0.18s ease;
 }
-
-/* Hover effect */
 
 .app-layout .nav-link:hover {
-    background: #194b96;
-}
-
-/* Active page highlight */
-
-.app-layout .nav-link.active {
     background: #194b96;
     color: #ffffff;
 }
 
-/* Navigation icons */
+.app-layout .nav-link.active {
+    background: #194b96;
+    color: #ffffff;
+    box-shadow: inset 3px 0 0 #60a5fa;
+}
 
 .app-layout .nav-icon {
     width: 22px;
     min-width: 22px;
     display: inline-flex;
-    justify-content: left;
-    align-items: left;
-    font-size: 19px;
+    justify-content: center;
+    align-items: center;
+    font-size: 18px;
 }
 
 /* =================================
-   SETTINGS AND LOGOUT
+   SETTINGS SUBMENU AND LOGOUT
 ================================= */
 
 .app-layout .sidebar-bottom {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     margin-top: auto;
-    padding: 15px 17px 22px;
+    padding: 12px 12px 18px;
+}
+
+.app-layout .settings-nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.app-layout .settings-trigger {
+    justify-content: space-between;
+    align-items: center;
+}
+
+.app-layout .settings-trigger-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.app-layout .settings-chevron {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    opacity: 0.85;
+    transition: transform 0.2s ease;
+}
+
+.app-layout .settings-chevron.open {
+    transform: rotate(90deg);
+}
+
+.app-layout .settings-submenu {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px;
+    border-radius: 12px;
+    background: rgba(7, 30, 74, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 18px rgba(4, 18, 48, 0.22);
+}
+
+.app-layout .settings-sublink {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 10px;
+    border-radius: 9px;
+    color: #d8e6ff;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    box-sizing: border-box;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.app-layout .settings-sublink:hover {
+    background: rgba(25, 75, 150, 0.75);
+    color: #ffffff;
+}
+
+.app-layout .settings-sublink.active {
+    background: #2875e8;
+    color: #ffffff;
+}
+
+.app-layout .settings-subicon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.app-layout .settings-subicon svg {
+    width: 16px;
+    height: 16px;
 }
 
 .app-layout .logout-button {
@@ -152,56 +245,64 @@
 }
 
 /* =================================
-   RESPONSIVE DESIGN
+   RESPONSIVE LAYOUT
 ================================= */
 
-@media (max-width: 800px) {
-
+@media (max-width: 860px) {
     .app-layout {
         grid-template-columns: 1fr;
-        overflow: visible;
     }
 
     .app-layout .sidebar {
         width: 100%;
         min-width: 0;
-        min-height: auto;
         height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .app-layout .profile-section {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        padding: 16px 16px 12px;
+    }
+
+    .app-layout .app-logo {
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+    }
+
+    .app-layout .app-logo svg {
+        width: 19px;
+        height: 19px;
+    }
+
+    .app-layout .sidebar-navigation {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 6px 12px;
+    }
+
+    .app-layout .sidebar-navigation .nav-link {
+        width: auto;
+        flex: 1 1 auto;
+        min-height: 40px;
+        padding: 8px 12px;
+        font-size: 13.5px;
+    }
+
+    .app-layout .sidebar-bottom {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 8px 12px 14px;
     }
 
     .app-main {
-        height: auto;
-        min-height: calc(100vh - 100px);
-        padding: 22px 16px;
-        overflow: visible;
+        min-height: auto;
+        padding: 20px 16px;
     }
-}
-/* Sidebar logo section */
-.app-layout .profile-section {
-    padding: 22px 8px 28px;
-}
-
-/* Navigation */
-.app-layout .sidebar-navigation {
-    gap: 10px;
-    padding: 10px 10px;
-}
-
-/* Navigation options */
-.app-layout .nav-link {
-    gap: 9px;
-    padding: 10px 10px;
-    min-height: 48px;
-}
-
-/* Navigation icons */
-.app-layout .nav-icon {
-    width: 22px;
-    min-width: 22px;
-}
-
-/* Settings and Logout */
-.app-layout .sidebar-bottom {
-    gap: 6px;
-    padding: 10px 10px 16px;
 }
